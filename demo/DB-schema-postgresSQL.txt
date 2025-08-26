@@ -1,0 +1,129 @@
+CREATE TABLE patient (
+    id SERIAL PRIMARY KEY,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    email VARCHAR(100) UNIQUE,
+    phone VARCHAR(20)
+);
+
+
+CREATE TABLE doctor (
+    id SERIAL PRIMARY KEY,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    specialty VARCHAR(100)
+);
+
+CREATE TABLE appointment (
+    id SERIAL PRIMARY KEY,
+
+    patient_id INT NOT NULL,
+    doctor_id  INT NOT NULL,
+
+    visit_date TIMESTAMP WITH TIME ZONE NOT NULL,
+
+    diagnoses TEXT,  -- could store a comma-separated string or JSON if multiple
+
+    status VARCHAR(20) NOT NULL CHECK (status IN ('scheduled', 'completed', 'canceled', 'no_show')),
+
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Foreign keys
+ALTER TABLE appointment
+    ADD CONSTRAINT fk_appointment_patient
+    FOREIGN KEY (patient_id) REFERENCES patient(id)
+    ON DELETE CASCADE;
+
+ALTER TABLE appointment
+    ADD CONSTRAINT fk_appointment_doctor
+    FOREIGN KEY (doctor_id) REFERENCES doctor(id)
+    ON DELETE SET NULL;
+
+
+-- indexes
+CREATE INDEX idx_appointment_patient_id ON appointment(patient_id);
+CREATE INDEX idx_appointment_doctor_id  ON appointment(doctor_id);
+CREATE INDEX idx_appointment_visit_date ON appointment(visit_date);
+
+
+
+CREATE TABLE survey (
+    id SERIAL PRIMARY KEY,
+
+    name VARCHAR(100) NOT NULL,
+
+    status VARCHAR(20) NOT NULL 
+        CHECK (status IN ('draft', 'active', 'inactive')),
+
+    created_by VARCHAR(100) NOT NULL,  -- could also be a FK to a user table
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+
+CREATE TABLE question (
+    id SERIAL PRIMARY KEY,
+
+    survey_id INT NOT NULL,
+    text VARCHAR(500) NOT NULL,
+
+    type VARCHAR(20) NOT NULL
+        CHECK (type IN ('scale', 'boolean', 'text')),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_question_survey
+        FOREIGN KEY (survey_id)
+        REFERENCES survey(id)
+        ON DELETE CASCADE
+);
+
+
+CREATE TABLE response (
+    id SERIAL PRIMARY KEY,
+
+    question_id INT NOT NULL,
+    appointment_id INT NOT NULL,
+
+    text TEXT NOT NULL,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_response_question
+        FOREIGN KEY (question_id)
+        REFERENCES question(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_response_appointment
+        FOREIGN KEY (appointment_id)
+        REFERENCES appointment(id)
+        ON DELETE CASCADE
+);
+-- Useful indexes
+CREATE INDEX idx_response_question_id ON response(question_id);
+CREATE INDEX idx_response_appointment_id  ON response(appointment_id);
+
+
+CREATE TABLE summary (
+    id SERIAL PRIMARY KEY,
+    
+    survey_id INT NOT NULL,
+    appointment_id INT NOT NULL,
+    
+    summary_text TEXT NOT NULL,
+    sentiment VARCHAR(20), -- e.g., 'positive', 'negative', 'neutral'
+    
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_summary_survey
+        FOREIGN KEY (survey_id)
+        REFERENCES survey(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_summary_appointment
+        FOREIGN KEY (appointment_id)
+        REFERENCES appointment(id)
+        ON DELETE CASCADE
+);
